@@ -33,6 +33,30 @@ class AuthController extends Controller
         'user' => $request->user()
     ]);
 }
+public function register(Request $request)
+{
+    $request->validate([
+        'nom' => 'required|string|max:255',
+        'email' => 'required|email|unique:users,email',
+        'mot_de_passe' => 'required|min:6',
+        'role' => 'nullable|string'
+    ]);
+
+    $user = User::create([
+        'nom' => $request->nom,
+        'email' => $request->email,
+        'mot_de_passe' => Hash::make($request->mot_de_passe), // IMPORTANT
+        'role' => $request->role ?? 'user'
+    ]);
+
+    $token = $user->createToken('auth-token')->plainTextToken;
+
+    return response()->json([
+        'message' => 'Utilisateur créé avec succès',
+        'token' => $token,
+        'user' => $user
+    ], 201);
+}
 
     public function logout(Request $request)
     {
