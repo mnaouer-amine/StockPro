@@ -1,90 +1,191 @@
+# Advanced ReportsView.vue
+
+```vue
 <template>
   <div class="view">
-    <!-- Header -->
+    <!-- HEADER -->
     <div class="view-header">
       <div>
-        <h2 class="view-title">Rapports de stock</h2>
-        <p class="view-subtitle">Analyse et export des données</p>
+        <h2 class="view-title">Dashboard analytique du stock</h2>
+
       </div>
-      <button class="btn btn-primary" @click="exportCSV">
-        <DownloadIcon class="btn-icon" /> Exporter CSV
-      </button>
+
+      <div class="header-actions">
+        <button class="btn btn-success" @click="exportExcel">
+          Export Excel
+        </button>
+
+        <button class="btn btn-danger" @click="exportPDF">
+          Export PDF
+        </button>
+      </div>
     </div>
 
-    <!-- Filter -->
+    <!-- FILTER -->
     <div class="card filter-bar">
-      <span class="filter-label">Filtrer par catégorie :</span>
+      <span class="filter-label">
+        Filtrer par catégorie
+      </span>
+
       <select v-model="filterCategory" class="select">
         <option value="all">Toutes les catégories</option>
-        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+
+        <option
+          v-for="c in categories"
+          :key="c.id"
+          :value="c.id"
+        >
+          {{ c.name }}
+        </option>
       </select>
     </div>
 
-    <!-- KPI cards -->
+    <!-- KPI -->
     <div class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-icon icon-indigo"><PackageIcon /></div>
-        <div>
-          <p class="kpi-value">{{ filtered.length }}</p>
-          <p class="kpi-label">Produits</p>
-        </div>
+        <h3>{{ filtered.length }}</h3>
+        <p>Produits</p>
       </div>
+
       <div class="kpi-card">
-        <div class="kpi-icon icon-teal"><TrendingUpIcon /></div>
-        <div>
-          <p class="kpi-value">{{ fmt(filteredValue) }} €</p>
-          <p class="kpi-label">Valeur totale</p>
-        </div>
+        <h3>{{ fmt(totalValue) }} MAD</h3>
+        <p>Valeur totale</p>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-icon icon-amber"><AlertIcon /></div>
-        <div>
-          <p class="kpi-value">{{ lowStock.length }}</p>
-          <p class="kpi-label">Stock faible</p>
-        </div>
+
+      <div class="kpi-card warning">
+        <h3>{{ criticalProducts.length }}</h3>
+        <p>Produits critiques</p>
       </div>
-      <div class="kpi-card">
-        <div class="kpi-icon icon-green"><TagsIcon /></div>
-        <div>
-          <p class="kpi-value">{{ categories.length }}</p>
-          <p class="kpi-label">Catégories</p>
-        </div>
+
+      <div class="kpi-card success">
+        <h3>{{ categories.length }}</h3>
+        <p>Catégories</p>
       </div>
     </div>
 
-    <!-- Table -->
-    <div class="card table-card">
-      <div class="table-header">
-        <FileTextIcon class="table-header-icon" />
-        <span>Détail du stock</span>
+    <!-- CHARTS GRID -->
+    <div class="charts-grid">
+      <!-- EVOLUTION -->
+      <div class="card chart-card wide">
+        <div class="chart-title">
+          Évolution du stock
+        </div>
+
+        <apexchart
+          type="area"
+          height="350"
+          :options="evolutionOptions"
+          :series="evolutionSeries"
+        />
       </div>
+
+      <!-- STATUS -->
+      <div class="card chart-card">
+        <div class="chart-title">
+          État du stock
+        </div>
+
+        <apexchart
+          type="donut"
+          height="350"
+          :options="statusOptions"
+          :series="statusSeries"
+        />
+      </div>
+
+      <!-- CATEGORY -->
+      <div class="card chart-card">
+        <div class="chart-title">
+          Répartition catégories
+        </div>
+
+        <apexchart
+          type="pie"
+          height="350"
+          :options="categoryOptions"
+          :series="categorySeries"
+        />
+      </div>
+
+      <!-- TOP PRODUCTS -->
+      <div class="card chart-card wide">
+        <div class="chart-title">
+          Top produits par valeur
+        </div>
+
+        <apexchart
+          type="bar"
+          height="350"
+          :options="topProductsOptions"
+          :series="topProductsSeries"
+        />
+      </div>
+    </div>
+
+    <!-- ALERTS -->
+    <div class="alerts-grid">
+      <div class="alert-box danger">
+        ⚠ {{ criticalProducts.length }} produits critiques
+      </div>
+
+      <div class="alert-box warning">
+        ⚠ {{ lowStock.length }} produits faibles
+      </div>
+
+      <div class="alert-box success">
+        ✅ {{ normalProducts.length }} produits normaux
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card table-card" id="report-section">
+      <div class="table-title">
+        Détail du stock
+      </div>
+
       <div class="table-wrapper">
         <table class="table">
           <thead>
             <tr>
               <th>Produit</th>
               <th>Catégorie</th>
-              <th class="right">Quantité</th>
-              <th class="right">Seuil min.</th>
-              <th class="right">Prix unit.</th>
-              <th class="right">Valeur</th>
-              <th class="right">Statut</th>
+              <th>Quantité</th>
+              <th>Seuil</th>
+              <th>Prix</th>
+              <th>Valeur</th>
+              <th>Statut</th>
             </tr>
           </thead>
+
           <tbody>
-            <tr v-for="p in filtered" :key="p.id">
-              <td class="bold">{{ p.name }}</td>
-              <td class="muted">{{ getCategoryName(p.categoryId) }}</td>
-              <td class="right bold">{{ p.quantity }}</td>
-              <td class="right muted">{{ p.minStock }}</td>
-              <td class="right">{{ p.price.toFixed(2) }} €</td>
-              <td class="right bold">{{ (p.quantity * p.price).toFixed(2) }} €</td>
-              <td class="right">
-                <span class="badge" :class="statusClass(p)">{{ statusLabel(p) }}</span>
+            <tr
+              v-for="p in filtered"
+              :key="p.id"
+            >
+              <td>{{ p.name }}</td>
+
+              <td>
+                {{ getCategoryName(p.categoryId) }}
               </td>
-            </tr>
-            <tr v-if="filtered.length === 0">
-              <td colspan="7" class="empty">Aucun produit trouvé.</td>
+
+              <td>{{ p.quantity }}</td>
+
+              <td>{{ p.minStock }}</td>
+
+              <td>{{ p.price.toFixed(2) }} MAD</td>
+
+              <td>
+                {{ (p.quantity * p.price).toFixed(2) }} MAD
+              </td>
+
+              <td>
+                <span
+                  class="badge"
+                  :class="statusClass(p)"
+                >
+                  {{ statusLabel(p) }}
+                </span>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -94,128 +195,718 @@
 </template>
 
 <script setup>
-import { ref, computed, defineComponent, h } from 'vue'
+import {
+  ref,
+  computed
+} from 'vue'
+import html2canvas from 'html2canvas'
+import VueApexCharts from 'vue3-apexcharts'
+
+import * as XLSX from 'xlsx'
+
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
+
+const apexchart = VueApexCharts
 
 const props = defineProps({
-  products:        { type: Array, default: () => [] },
-  categories:      { type: Array, default: () => [] },
-  getCategoryName: { type: Function, required: true },
-  totalStockValue: { type: Number,   default: 0 },
+  products: {
+    type: Array,
+    default: () => []
+  },
+
+  categories: {
+    type: Array,
+    default: () => []
+  },
+
+  getCategoryName: {
+    type: Function,
+    required: true
+  }
 })
 
-// ── Icons ─────────────────────────────────────────────
-const ic = (paths) => defineComponent({ render: () => h('svg', { xmlns:'http://www.w3.org/2000/svg', width:20, height:20, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':2, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, paths.map(([t,a]) => h(t,a))) })
-
-const DownloadIcon   = ic([['path',{d:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'}],['polyline',{points:'7 10 12 15 17 10'}],['line',{x1:12,y1:15,x2:12,y2:3}]])
-const PackageIcon    = ic([['path',{d:'M16.5 9.4 7.55 4.24'}],['path',{d:'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z'}],['polyline',{points:'3.29 7 12 12 20.71 7'}],['line',{x1:12,y1:22,x2:12,y2:12}]])
-const TrendingUpIcon = ic([['polyline',{points:'23 6 13.5 15.5 8.5 10.5 1 18'}],['polyline',{points:'17 6 23 6 23 12'}]])
-const AlertIcon      = ic([['path',{d:'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'}],['line',{x1:12,y1:9,x2:12,y2:13}],['line',{x1:12,y1:17,x2:'12.01',y2:17}]])
-const TagsIcon       = ic([['path',{d:'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z'}],['line',{x1:7,y1:7,x2:'7.01',y2:7}]])
-const FileTextIcon   = ic([['path',{d:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'}],['polyline',{points:'14 2 14 8 20 8'}],['line',{x1:16,y1:13,x2:8,y2:13}],['line',{x1:16,y1:17,x2:8,y2:17}],['polyline',{points:'10 9 9 9 8 9'}]])
-
-// ── State ─────────────────────────────────────────────
 const filterCategory = ref('all')
 
-const filtered = computed(() =>
-  filterCategory.value === 'all'
-    ? props.products
-    : props.products.filter(p => p.categoryId === filterCategory.value)
-)
+const filtered = computed(() => {
+  if (filterCategory.value === 'all') {
+    return props.products
+  }
 
-const lowStock     = computed(() => filtered.value.filter(p => p.quantity <= p.minStock))
-const filteredValue = computed(() => filtered.value.reduce((s, p) => s + p.quantity * p.price, 0))
+  return props.products.filter(
+    p => p.categoryId === filterCategory.value
+  )
+})
 
-// ── Helpers ───────────────────────────────────────────
-const fmt = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 2 })
+const totalValue = computed(() => {
+  return filtered.value.reduce(
+    (sum, p) => sum + (p.quantity * p.price),
+    0
+  )
+})
 
-function statusClass(p) {
-  if (p.quantity <= p.minStock * 0.5) return 'badge-danger'
-  if (p.quantity <= p.minStock)       return 'badge-warning'
-  return 'badge-success'
+const criticalProducts = computed(() => {
+  return filtered.value.filter(
+    p => p.quantity <= p.minStock * 0.5
+  )
+})
+
+const lowStock = computed(() => {
+  return filtered.value.filter(
+    p => p.quantity <= p.minStock &&
+    p.quantity > p.minStock * 0.5
+  )
+})
+
+const normalProducts = computed(() => {
+  return filtered.value.filter(
+    p => p.quantity > p.minStock
+  )
+})
+
+function fmt(n) {
+  return n.toLocaleString('fr-FR', {
+    minimumFractionDigits: 2
+  })
 }
+
 function statusLabel(p) {
-  if (p.quantity <= p.minStock * 0.5) return 'Critique'
-  if (p.quantity <= p.minStock)       return 'Faible'
+  if (p.quantity <= p.minStock * 0.5) {
+    return 'Critique'
+  }
+
+  if (p.quantity <= p.minStock) {
+    return 'Faible'
+  }
+
   return 'Normal'
 }
 
-// ── CSV export ────────────────────────────────────────
-function exportCSV() {
-  const headers = ['Nom','Catégorie','Quantité','Seuil min.','Prix unitaire','Valeur totale','Statut']
-  const rows = filtered.value.map(p => [
-    p.name,
-    props.getCategoryName(p.categoryId),
-    p.quantity,
-    p.minStock,
-    p.price.toFixed(2),
-    (p.quantity * p.price).toFixed(2),
-    statusLabel(p),
-  ])
-  const csv  = [headers, ...rows].map(r => r.join(';')).join('\n')
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-  const url  = URL.createObjectURL(blob)
-  const a    = document.createElement('a')
-  a.href     = url
-  a.download = `rapport-stock-${new Date().toISOString().split('T')[0]}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+function statusClass(p) {
+  if (p.quantity <= p.minStock * 0.5) {
+    return 'badge-danger'
+  }
+
+  if (p.quantity <= p.minStock) {
+    return 'badge-warning'
+  }
+
+  return 'badge-success'
+}
+
+/* EVOLUTION */
+const evolutionSeries = computed(() => [
+  {
+    name: 'Quantité',
+    data: filtered.value.map(p => p.quantity)
+  },
+
+  {
+    name: 'Valeur',
+    data: filtered.value.map(
+      p => p.quantity * p.price
+    )
+  }
+])
+
+const evolutionOptions = computed(() => ({
+  chart: {
+    toolbar: {
+      show: false
+    },
+
+    background: 'transparent'
+  },
+
+  stroke: {
+    curve: 'smooth',
+    width: 3
+  },
+
+  theme: {
+    mode: 'dark'
+  },
+
+  xaxis: {
+    categories: filtered.value.map(p => p.name)
+  },
+
+  dataLabels: {
+    enabled: false
+  }
+}))
+
+/* STATUS */
+const statusSeries = computed(() => [
+  criticalProducts.value.length,
+  lowStock.value.length,
+  normalProducts.value.length
+])
+
+const statusOptions = {
+  labels: [
+    'Critique',
+    'Faible',
+    'Normal'
+  ],
+
+  theme: {
+    mode: 'dark'
+  },
+
+  legend: {
+    position: 'bottom'
+  }
+}
+
+/* CATEGORY */
+const categorySeries = computed(() => {
+  return props.categories.map(c => {
+    return filtered.value
+      .filter(p => p.categoryId === c.id)
+      .reduce((sum, p) => {
+        return sum + p.quantity
+      }, 0)
+  })
+})
+
+const categoryOptions = computed(() => ({
+  labels: props.categories.map(c => c.name),
+
+  theme: {
+    mode: 'dark'
+  },
+
+  legend: {
+    position: 'bottom'
+  }
+}))
+
+/* TOP PRODUCTS */
+const sortedProducts = computed(() => {
+  return [...filtered.value]
+    .sort(
+      (a, b) =>
+        (b.quantity * b.price) -
+        (a.quantity * a.price)
+    )
+    .slice(0, 5)
+})
+
+const topProductsSeries = computed(() => [
+  {
+    name: 'Valeur',
+    data: sortedProducts.value.map(
+      p => p.quantity * p.price
+    )
+  }
+])
+
+const topProductsOptions = computed(() => ({
+  chart: {
+    toolbar: {
+      show: false
+    },
+
+    background: 'transparent'
+  },
+
+  theme: {
+    mode: 'dark'
+  },
+
+  plotOptions: {
+    bar: {
+      borderRadius: 8,
+      horizontal: true
+    }
+  },
+
+  xaxis: {
+    categories: sortedProducts.value.map(p => p.name)
+  },
+
+  dataLabels: {
+    enabled: false
+  }
+}))
+
+/* EXPORT EXCEL */
+function exportExcel() {
+  const data = filtered.value.map(p => ({
+    Produit: p.name,
+    Catégorie: props.getCategoryName(p.categoryId),
+    Quantité: p.quantity,
+    Seuil: p.minStock,
+    Prix: `${p.price.toFixed(2)} MAD`,
+    Valeur: `${(p.quantity * p.price).toFixed(2)} MAD`,
+    Statut: statusLabel(p)
+  }))
+
+  const worksheet =
+    XLSX.utils.json_to_sheet(data)
+
+  worksheet['!cols'] = [
+    { wch: 30 },
+    { wch: 20 },
+    { wch: 12 },
+    { wch: 12 },
+    { wch: 15 },
+    { wch: 18 },
+    { wch: 15 }
+  ]
+
+  const workbook =
+    XLSX.utils.book_new()
+
+  XLSX.utils.book_append_sheet(
+    workbook,
+    worksheet,
+    'Rapport'
+  )
+
+  XLSX.writeFile(
+    workbook,
+    `rapport-stock-${Date.now()}.xlsx`
+  )
+}
+
+/* EXPORT PDF */
+async function exportPDF() {
+  const pdf = new jsPDF('p', 'mm', 'a4')
+
+  const pageWidth = pdf.internal.pageSize.getWidth()
+
+  // ===== HEADER =====
+  pdf.setFontSize(24)
+  pdf.setTextColor(30, 41, 59)
+
+  pdf.text(
+    'Rapport Analytique du Stock',
+    pageWidth / 2,
+    20,
+    { align: 'center' }
+  )
+
+  pdf.setFontSize(11)
+
+  pdf.text(
+    `Date : ${new Date().toLocaleDateString('fr-FR')}`,
+    14,
+    32
+  )
+
+  // ===== KPI =====
+  pdf.setFillColor(99, 102, 241)
+  pdf.roundedRect(14, 40, 55, 22, 3, 3, 'F')
+
+  pdf.setTextColor(255,255,255)
+
+  pdf.setFontSize(10)
+  pdf.text('Valeur Totale', 18, 48)
+
+  pdf.setFontSize(16)
+  pdf.text(
+    `${fmt(totalValue.value)} MAD`,
+    18,
+    57
+  )
+
+  pdf.setFillColor(239, 68, 68)
+  pdf.roundedRect(75, 40, 55, 22, 3, 3, 'F')
+
+  pdf.setFontSize(10)
+  pdf.text('Produits Critiques', 79, 48)
+
+  pdf.setFontSize(16)
+  pdf.text(
+    `${criticalProducts.value.length}`,
+    79,
+    57
+  )
+
+  pdf.setFillColor(16, 185, 129)
+  pdf.roundedRect(136, 40, 55, 22, 3, 3, 'F')
+
+  pdf.setFontSize(10)
+  pdf.text('Produits Totaux', 140, 48)
+
+  pdf.setFontSize(16)
+  pdf.text(
+    `${filtered.value.length}`,
+    140,
+    57
+  )
+
+  // ===== CHARTS =====
+  const charts = document.querySelectorAll('.apexcharts-canvas')
+
+  let y = 75
+
+  for (let i = 0; i < charts.length; i++) {
+    const canvas =
+      await html2canvas(charts[i])
+
+    const imgData =
+      canvas.toDataURL('image/png')
+
+    if (y > 220) {
+      pdf.addPage()
+      y = 20
+    }
+
+    pdf.addImage(
+      imgData,
+      'PNG',
+      15,
+      y,
+      180,
+      70
+    )
+
+    y += 80
+  }
+
+  // ===== TABLE =====
+  pdf.addPage()
+
+  pdf.setFontSize(18)
+
+  pdf.setTextColor(15, 23, 42)
+
+  pdf.text(
+    'Détail des Produits',
+    14,
+    20
+  )
+
+  autoTable(pdf, {
+    startY: 30,
+
+    theme: 'grid',
+
+    headStyles: {
+      fillColor: [99, 102, 241],
+      textColor: 255,
+      fontSize: 10
+    },
+
+    bodyStyles: {
+      fillColor: [15, 23, 42],
+      textColor: 240
+    },
+
+    alternateRowStyles: {
+      fillColor: [30, 41, 59]
+    },
+
+    head: [[
+      'Produit',
+      'Catégorie',
+      'Qté',
+      'Seuil',
+      'Prix',
+      'Valeur',
+      'Statut'
+    ]],
+
+    body: filtered.value.map(p => [
+      p.name,
+      props.getCategoryName(p.categoryId),
+      p.quantity,
+      p.minStock,
+      `${p.price.toFixed(2)} MAD`,
+      `${(p.quantity * p.price).toFixed(2)} MAD`,
+      statusLabel(p)
+    ])
+  })
+
+  // ===== FOOTER =====
+  const pageCount =
+    pdf.internal.getNumberOfPages()
+
+  for (let i = 1; i <= pageCount; i++) {
+    pdf.setPage(i)
+
+    pdf.setFontSize(10)
+
+    pdf.setTextColor(120)
+
+    pdf.text(
+      `Page ${i} / ${pageCount}`,
+      pageWidth - 30,
+      290
+    )
+  }
+
+  pdf.save(
+    `rapport-stock-${Date.now()}.pdf`
+  )
 }
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap');
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
 
-.view { display: flex; flex-direction: column; gap: 1.5rem; font-family: 'DM Sans', sans-serif; }
+  padding: 1rem;
 
-/* Header */
-.view-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
-.view-title   { font-family:'Syne',sans-serif; font-size:1.6rem; font-weight:800; color:#f1f5f9; margin:0; letter-spacing:-0.02em; }
-.view-subtitle { font-size:0.85rem; color:#4b5563; margin:0.25rem 0 0; }
+  color: #f8fafc;
+}
 
-/* Button */
-.btn { display:flex; align-items:center; gap:0.5rem; border:none; border-radius:10px; padding:0.65rem 1.1rem; font-size:0.85rem; font-weight:500; font-family:'DM Sans',sans-serif; cursor:pointer; transition:opacity .2s; }
-.btn:hover { opacity:0.88; }
-.btn-primary { background:linear-gradient(135deg,#6366f1,#818cf8); color:#fff; box-shadow:0 4px 14px rgba(99,102,241,.3); }
-.btn-icon { width:16px; height:16px; }
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
 
-/* Card */
-.card { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:14px; }
-.filter-bar { padding:.9rem 1.25rem; display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
-.filter-label { font-size:.82rem; color:#6b7280; font-weight:500; }
-.select { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); border-radius:8px; color:#e2e8f0; padding:.45rem .75rem; font-size:.85rem; font-family:'DM Sans',sans-serif; outline:none; cursor:pointer; }
-.select:focus { border-color:rgba(99,102,241,.5); }
+.view-title {
+  font-size: 2rem;
+  font-weight: 800;
+}
 
-/* KPIs */
-.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; }
-.kpi-card { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); border-radius:14px; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; }
-.kpi-icon { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#fff; }
-.icon-indigo { background:linear-gradient(135deg,#6366f1,#818cf8); }
-.icon-teal   { background:linear-gradient(135deg,#0d9488,#2dd4bf); }
-.icon-amber  { background:linear-gradient(135deg,#d97706,#fbbf24); }
-.icon-green  { background:linear-gradient(135deg,#16a34a,#4ade80); }
-.kpi-value { font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:700; color:#f1f5f9; margin:0; }
-.kpi-label { font-size:.72rem; color:#4b5563; margin:0; text-transform:uppercase; letter-spacing:.05em; }
+.view-subtitle {
+  color: #64748b;
+}
 
-/* Table */
-.table-card { overflow:hidden; }
-.table-header { display:flex; align-items:center; gap:.6rem; padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.06); font-size:.9rem; font-weight:500; color:#e2e8f0; }
-.table-header-icon { width:16px; height:16px; color:#6366f1; }
-.table-wrapper { overflow-x:auto; }
-.table { width:100%; border-collapse:collapse; }
-.table thead tr { border-bottom:1px solid rgba(255,255,255,.06); background:rgba(255,255,255,.02); }
-.table th { padding:.8rem 1rem; font-size:.75rem; font-weight:500; color:#4b5563; text-align:left; white-space:nowrap; letter-spacing:.04em; text-transform:uppercase; }
-.table th.right { text-align:right; }
-.table tbody tr { border-bottom:1px solid rgba(255,255,255,.04); transition:background .15s; }
-.table tbody tr:hover { background:rgba(255,255,255,.03); }
-.table td { padding:.8rem 1rem; font-size:.85rem; color:#9ca3af; white-space:nowrap; }
-.table td.bold { color:#e2e8f0; font-weight:500; }
-.table td.muted { color:#4b5563; }
-.table td.right { text-align:right; }
-.table td.empty { text-align:center; color:#374151; padding:2rem; }
+.header-actions {
+  display: flex;
+  gap: 1rem;
+}
 
-/* Badges */
-.badge { display:inline-flex; align-items:center; padding:.25rem .65rem; border-radius:99px; font-size:.72rem; font-weight:600; letter-spacing:.03em; }
-.badge-success { background:rgba(22,163,74,.12); color:#4ade80; }
-.badge-warning { background:rgba(217,119,6,.12); color:#fbbf24; }
-.badge-danger  { background:rgba(239,68,68,.12); color:#f87171; }
+.btn {
+  border: none;
+  border-radius: 12px;
+
+  padding: 0.8rem 1.2rem;
+
+  color: white;
+
+  cursor: pointer;
+
+  font-weight: 600;
+}
+
+.btn-success {
+  background: linear-gradient(
+    135deg,
+    #10b981,
+    #34d399
+  );
+}
+
+.btn-danger {
+  background: linear-gradient(
+    135deg,
+    #ef4444,
+    #f87171
+  );
+}
+
+.card {
+  background: rgba(255,255,255,0.04);
+
+  border: 1px solid rgba(255,255,255,0.06);
+
+  border-radius: 20px;
+
+  padding: 1rem;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.select {
+  background: #111827;
+
+  color: white;
+
+  border: 1px solid rgba(255,255,255,0.1);
+
+  border-radius: 10px;
+
+  padding: 0.6rem 1rem;
+}
+
+.kpi-grid {
+  display: grid;
+
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(220px,1fr)
+  );
+
+  gap: 1rem;
+}
+
+.kpi-card {
+  background: linear-gradient(
+    135deg,
+    rgba(99,102,241,.2),
+    rgba(99,102,241,.05)
+  );
+
+  border-radius: 18px;
+
+  padding: 1.4rem;
+}
+
+.kpi-card h3 {
+  font-size: 1.8rem;
+}
+
+.kpi-card p {
+  color: #94a3b8;
+}
+
+.warning {
+  background: linear-gradient(
+    135deg,
+    rgba(245,158,11,.2),
+    rgba(245,158,11,.05)
+  );
+}
+
+.success {
+  background: linear-gradient(
+    135deg,
+    rgba(16,185,129,.2),
+    rgba(16,185,129,.05)
+  );
+}
+
+.charts-grid {
+  display: grid;
+
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(350px,1fr)
+  );
+
+  gap: 1rem;
+}
+
+.chart-card {
+  min-height: 420px;
+}
+
+.chart-title {
+  font-size: 1rem;
+  font-weight: 700;
+
+  margin-bottom: 1rem;
+}
+
+.wide {
+  grid-column: span 2;
+}
+
+.alerts-grid {
+  display: grid;
+
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(240px,1fr)
+  );
+
+  gap: 1rem;
+}
+
+.alert-box {
+  padding: 1rem;
+
+  border-radius: 16px;
+
+  font-weight: 700;
+}
+
+.alert-box.danger {
+  background: rgba(239,68,68,.12);
+
+  color: #f87171;
+}
+
+.alert-box.warning {
+  background: rgba(245,158,11,.12);
+
+  color: #facc15;
+}
+
+.alert-box.success {
+  background: rgba(16,185,129,.12);
+
+  color: #34d399;
+}
+
+.table-title {
+  font-size: 1rem;
+  font-weight: 700;
+
+  margin-bottom: 1rem;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 1rem;
+
+  border-bottom: 1px solid rgba(255,255,255,.05);
+}
+
+.table th {
+  color: #94a3b8;
+
+  text-transform: uppercase;
+
+  font-size: 0.8rem;
+}
+
+.badge {
+  padding: 0.4rem 0.8rem;
+
+  border-radius: 999px;
+
+  font-size: 0.75rem;
+
+  font-weight: 700;
+}
+
+.badge-success {
+  background: rgba(16,185,129,.12);
+
+  color: #34d399;
+}
+
+.badge-warning {
+  background: rgba(245,158,11,.12);
+
+  color: #facc15;
+}
+
+.badge-danger {
+  background: rgba(239,68,68,.12);
+
+  color: #f87171;
+}
+
+@media(max-width: 1000px) {
+  .wide {
+    grid-column: span 1;
+  }
+}
 </style>

@@ -143,7 +143,11 @@ const filtered = computed(() =>
 )
 
 // ── Helpers ────────────────────────────────────────────
-const countProducts = (id) => props.products.filter(p => p.categoryId === id).length
+const countProducts = (id) =>
+  props.products.filter(p => {
+    const catId = p.category_id ?? p.categoryId
+    return catId === id
+  }).length
 
 // ── Actions ────────────────────────────────────────────
 function openAdd() {

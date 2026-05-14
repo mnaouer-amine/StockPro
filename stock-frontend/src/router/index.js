@@ -4,15 +4,16 @@ import { useAuthStore } from '../stores/auth'
 import HomeView           from '../views/Home.vue'
 import LoginView          from '../views/LoginView.vue'
 import AdminDashboard     from '../views/admin/AdminDashboard.vue'
+import GestionnaireDashboard from '../views/gestionnaire/GestionnaireDashboard.vue'
+import AuditLogView from '../views/admin/AuditLogView.vue'
 
  
 const routes = [
-  // ── Public ────────────────────────────────────────
   {
     path: '/',
     name: 'home',
     component: HomeView
-    // Accessible à tout le monde
+
   },
   {
     path: '/login',
@@ -28,6 +29,15 @@ const routes = [
     component: AdminDashboard,
     meta: { requiresAuth: true, role: 'admin' }
   },
+
+  { path: '/admin/audit-logs', name: 'audit-logs', component: AuditLogView, meta: { requiresAuth: true, role: 'admin' } },
+
+   {
+    path: '/gestionnaire/dashboard',
+    name: 'gestionnaire-dashboard',
+    component: GestionnaireDashboard,
+    meta: { requiresAuth: true, role: 'gestionnaire' },
+  },
  
 
   {
@@ -41,26 +51,23 @@ const router = createRouter({
   routes
 })
  
-// ── Navigation guard ───────────────────────────────────
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
  
-  // Si la route nécessite une authentification
   if (to.meta.requiresAuth) {
  
-    // Pas de token → vers login
+
     if (!auth.isLoggedIn) {
       return { name: 'login' }
     }
  
-    // Token présent mais user pas encore chargé → on le charge
+
     if (!auth.user) {
       await auth.fetchUser()
     }
  
-    // Vérification du rôle
+
     if (to.meta.role && auth.user?.role !== to.meta.role) {
-      // Mauvais rôle → rediriger vers son propre dashboard
       if (auth.user?.role === 'admin') {
         return { name: 'admin-dashboard' }
       } else if (auth.user?.role === 'gestionnaire') {
@@ -70,7 +77,6 @@ router.beforeEach(async (to) => {
     }
   }
  
-  // Empêcher un utilisateur connecté d'aller sur /login ou /
   if ((to.name === 'login' || to.name === 'home') && auth.isLoggedIn) {
     if (auth.user?.role === 'admin')        return { name: 'admin-dashboard' }
     if (auth.user?.role === 'gestionnaire') return { name: 'gestionnaire-dashboard' }

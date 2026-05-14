@@ -10,7 +10,7 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    // Dire à Laravel que le mot de passe s'appelle "mot_de_passe"
+
     protected $authPasswordName = 'mot_de_passe';
 
     protected $fillable = [
@@ -18,6 +18,7 @@ class User extends Authenticatable
         'email',
         'mot_de_passe',
         'role',
+        'avatar',
     ];
 
     protected $hidden = [
@@ -29,5 +30,18 @@ class User extends Authenticatable
         return [
             'mot_de_passe' => 'hashed',
         ];
+    }
+          protected $appends = [
+        'avatar_url'
+    ];
+
+     public function passwordResetRequests()
+    {
+        return $this->hasMany(PasswordResetRequest::class);
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar ? asset('storage/' . $this->avatar) : null;
     }
 }

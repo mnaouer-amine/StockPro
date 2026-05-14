@@ -16,7 +16,7 @@ class AuthController extends Controller
         'mot_de_passe' => 'required',
     ]);
 
-    // Auth::attempt attend toujours la clé "password" pour la tentative
+ 
     $tentative = [
         'email' => $request->email,
         'password' => $request->mot_de_passe,  // mapping manuel
@@ -45,7 +45,7 @@ public function register(Request $request)
     $user = User::create([
         'nom' => $request->nom,
         'email' => $request->email,
-        'mot_de_passe' => Hash::make($request->mot_de_passe), // IMPORTANT
+        'mot_de_passe' => Hash::make($request->mot_de_passe), 
         'role' => $request->role ?? 'user'
     ]);
 

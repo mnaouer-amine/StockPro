@@ -32,7 +32,11 @@ export const useInventoryStore = defineStore('inventory', {
           api.get('/products'),
         ])
         this.categories = catRes.data
-        this.products   = prodRes.data
+        this.products = prodRes.data.map(p => ({
+  ...p,
+  categoryId: p.category_id,
+  minStock: p.min_stock,
+}))
       } catch (e) {
         this.error = 'Erreur lors du chargement des données.'
         console.error(e)
@@ -56,28 +60,116 @@ export const useInventoryStore = defineStore('inventory', {
     },
 
     async addProduct(data) {
-      const res = await api.post('/products', this._toPayload(data))
+      const payload = this._toFormData(data)
+      const res = await api.post('/products', payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       this.products.push(res.data)
     },
-    async updateProduct(id, data) {
-      const res = await api.put(`/products/${id}`, this._toPayload(data))
+
+async updateProduct(id, data) {
+  const payload = this._toFormData(data)
+  payload.append('_method', 'PUT')
+
+  const res = await api.post(`/products/${id}`, payload, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+
+  const updated = res.data
+
+  const idx = this.products.findIndex(p => p.id === id)
+  if (idx !== -1) {
+    this.products[idx] = {
+      ...updated,
+      categoryId: updated.category_id,
+      minStock: updated.min_stock,
+    }
+  }
+},
+
+     async updateQuantityOnly(id, quantity) {
+      const res = await api.patch(`/gestionnaire/products/${id}/quantity`, { quantity })
+ 
+      const updated = res.data.product
       const idx = this.products.findIndex(p => p.id === id)
-      if (idx !== -1) this.products[idx] = res.data
+      if (idx !== -1) {
+        this.products[idx] = {
+          ...this.products[idx],
+          quantity:  updated.quantity,
+
+          min_stock: updated.min_stock ?? this.products[idx].min_stock,
+          minStock:  updated.min_stock ?? this.products[idx].minStock,
+        }
+      }
+ 
+      return res.data  // { message, product, ancienne_quantite, nouvelle_quantite, alerte }
     },
+
+    async updateMinStock(id, minStock) {
+      const product = this.products.find(p => p.id === id)
+      if (!product) throw new Error('Produit introuvable')
+
+      const fd = new FormData()
+      fd.append('_method',     'PUT')
+      fd.append('name',        product.name ?? '')
+      fd.append('description', product.description ?? '')
+      fd.append('category_id', product.category_id ?? product.categoryId ?? '')
+      fd.append('quantity',    Number(product.quantity))
+      fd.append('price',       Number(product.price))
+      fd.append('min_stock',   Number(minStock))
+
+      const res = await api.post(`/products/${id}`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+
+      const updated = res.data
+      const idx = this.products.findIndex(p => p.id === id)
+      if (idx !== -1) {
+        this.products[idx] = {
+          ...updated,
+          categoryId: updated.category_id,
+          minStock:   updated.min_stock,
+        }
+      }
+    },
+
     async deleteProduct(id) {
       await api.delete(`/products/${id}`)
       this.products = this.products.filter(p => p.id !== id)
     },
 
-    _toPayload(data) {
-      return {
-        name:        data.name,
-        description: data.description ?? null,
-        category_id: data.categoryId ?? data.category_id,
-        quantity:    Number(data.quantity),
-        min_stock:   Number(data.minStock ?? data.min_stock),
-        price:       Number(data.price),
+    _toFormData(data) {
+
+      if (data instanceof FormData) {
+        const fd = new FormData()
+        for (const [key, value] of data.entries()) {
+          if (key === '_method') continue 
+          fd.append(key, value)
+        }
+
+        if (!fd.has('category_id') && fd.has('categoryId')) {
+          fd.append('category_id', fd.get('categoryId'))
+          fd.delete('categoryId')
+        }
+        if (!fd.has('min_stock') && fd.has('minStock')) {
+          fd.append('min_stock', fd.get('minStock'))
+          fd.delete('minStock')
+        }
+        return fd
       }
+
+
+      const fd = new FormData()
+      fd.append('name',        data.name ?? '')
+      fd.append('description', data.description ?? '')
+      fd.append('category_id', data.categoryId ?? data.category_id ?? '')
+      fd.append('quantity',    Number(data.quantity))
+      fd.append('min_stock',   Number(data.minStock ?? data.min_stock))
+      fd.append('price',       Number(data.price))
+      if (data.image instanceof File) {
+        fd.append('image', data.image)
+      }
+      return fd
     },
   },
 })

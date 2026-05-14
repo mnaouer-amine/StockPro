@@ -11,6 +11,14 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        // Proxy : toute requête /storage/* sur :5173 → redirigée vers Laravel :8000
+        proxy: {
+            '/storage': {
+                target: 'http://localhost:8000',
+                changeOrigin: true,
+                secure: false,
+            },
+        },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

@@ -47,7 +47,6 @@ export const useAuthStore = defineStore('auth', {
       try {
         await api.post('/logout')
       } catch {
-        // token déjà expiré, on continue
       } finally {
         localStorage.removeItem('token')
         localStorage.removeItem('selectedRole')

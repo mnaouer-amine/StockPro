@@ -10,6 +10,7 @@ class Product extends Model
         'category_id',
         'name',
         'description',
+        'image',
         'quantity',
         'min_stock',
         'price',

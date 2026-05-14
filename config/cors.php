@@ -15,8 +15,8 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
-
+    // 'paths' => ['api/*', 'sanctum/csrf-cookie'],
+'paths' => ['api/*', 'storage/*'],
     'allowed_methods' => ['*'],
 
 'allowed_origins' => ['http://localhost:5173'],
